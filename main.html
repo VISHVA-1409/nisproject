@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Interactive File Encryptor — AES-GCM</title>
+<style>
+  :root{
+    --bg:#0b1220;
+    --card:#071124;
+    --muted:#9aa4b2;
+    --accent:#6ee7b7;
+    --accent-dark:#22c1c3;
+  }
+  
+  * { box-sizing: border-box; }
+  
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-10px); }
+  }
+  
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  
+  body{
+    margin:0;
+    font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial;
+    background:linear-gradient(180deg,#04101a,#071427);
+    color:#eaf6f2;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    position:relative;
+    overflow-x:hidden;
+  }
+  
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(110, 231, 183, 0.03) 1px, transparent 1px);
+    background-size: 50px 50px;
+    animation: float 20s ease-in-out infinite;
+    pointer-events: none;
+  }
+  
+  .app{
+    width:100%;
+    max-width:980px;
+    background:linear-gradient(135deg,rgba(255,255,255,0.05),rgba(255,255,255,0.02));
+    padding:32px;
+    border-radius:20px;
+    box-shadow:0 20px 60px rgba(2,6,23,0.8);
+    backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,0.1);
+    position:relative;
+    z-index:1;
+  }
+  
+  .header {
+    text-align:center;
+    margin-bottom:32px;
+    animation: slideIn 0.6s ease-out;
+  }
+  
+  h1{
+    margin:0 0 12px 0;
+    font-size:32px;
+    background:linear-gradient(90deg,#6ee7b7,#22c1c3);
+    -webkit-background-clip:text;
+    -webkit-text-fill-color:transparent;
+    background-clip:text;
+  }
+  
+  p.lead{
+    margin:0;
+    color:var(--muted);
+    font-size:16px;
+  }
+  
+  .cols{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:24px;
+  }
+  
+  .panel{
+    background:linear-gradient(135deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01));
+    padding:24px;
+    border-radius:16px;
+    border:1px solid rgba(255,255,255,0.05);
+    transition:all 0.3s ease;
+    animation: slideIn 0.6s ease-out;
+  }
+  
+  .panel:hover {
+    border-color:rgba(110, 231, 183, 0.3);
+    transform:translateY(-2px);
+    box-shadow:0 8px 24px rgba(0,0,0,0.3);
+  }
+  
+  .panel-title {
+    font-size:18px;
+    font-weight:700;
+    margin:0 0 20px 0;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  
+  label{
+    display:block;
+    margin-bottom:8px;
+    font-weight:600;
+    font-size:14px;
+    color:var(--accent);
+  }
+  
+  .file-input-wrapper {
+    position:relative;
+    overflow:hidden;
+    display:inline-block;
+    width:100%;
+    margin-bottom:16px;
+  }
+  
+  .file-input-wrapper input[type=file] {
+    position:absolute;
+    left:-9999px;
+  }
+  
+  .file-input-label {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    padding:16px;
+    background:rgba(110, 231, 183, 0.1);
+    border:2px dashed rgba(110, 231, 183, 0.3);
+    border-radius:12px;
+    cursor:pointer;
+    transition:all 0.3s ease;
+    font-weight:600;
+  }
+  
+  .file-input-label:hover {
+    background:rgba(110, 231, 183, 0.2);
+    border-color:var(--accent);
+    transform:scale(1.02);
+  }
+  
+  .file-input-label.has-file {
+    background:rgba(110, 231, 183, 0.15);
+    border-color:var(--accent);
+  }
+  
+  input,select,textarea,button{font:inherit}
+  
+  select {
+    padding:8px 12px;
+    border-radius:8px;
+    border:1px solid rgba(255,255,255,0.1);
+    background:rgba(255,255,255,0.05);
+    color:inherit;
+    cursor:pointer;
+    transition:all 0.3s ease;
+  }
+  
+  select:hover {
+    border-color:var(--accent);
+  }
+  
+  textarea{
+    width:100%;
+    min-height:80px;
+    border-radius:12px;
+    padding:12px;
+    border:1px solid rgba(255,255,255,0.1);
+    background:rgba(0,0,0,0.3);
+    color:inherit;
+    resize:vertical;
+    transition:all 0.3s ease;
+    font-family:monospace;
+    font-size:13px;
+  }
+  
+  textarea:focus {
+    outline:none;
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(110, 231, 183, 0.1);
+  }
+  
+  .row{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    margin-bottom:16px;
+  }
+  
+  .btn{
+    padding:10px 16px;
+    border-radius:10px;
+    border:0;
+    cursor:pointer;
+    font-weight:600;
+    transition:all 0.3s ease;
+    position:relative;
+    overflow:hidden;
+  }
+  
+  .btn::before {
+    content:'';
+    position:absolute;
+    top:50%;
+    left:50%;
+    width:0;
+    height:0;
+    border-radius:50%;
+    background:rgba(255,255,255,0.3);
+    transform:translate(-50%, -50%);
+    transition:width 0.6s, height 0.6s;
+  }
+  
+  .btn:active::before {
+    width:300px;
+    height:300px;
+  }
+  
+  .btn-primary{
+    background:linear-gradient(135deg,#22c1c3,#6ee7b7);
+    color:#02111a;
+  }
+  
+  .btn-primary:hover {
+    transform:translateY(-2px);
+    box-shadow:0 8px 20px rgba(110, 231, 183, 0.4);
+  }
+  
+  .btn-ghost{
+    background:rgba(255,255,255,0.05);
+    border:1px solid rgba(255,255,255,0.1);
+    color:var(--muted);
+  }
+  
+  .btn-ghost:hover {
+    background:rgba(255,255,255,0.1);
+    color:#fff;
+    border-color:var(--accent);
+  }
+  
+  .btn:disabled {
+    opacity:0.5;
+    cursor:not-allowed;
+  }
+  
+  .muted{
+    color:var(--muted);
+    font-size:13px;
+  }
+  
+  .parts{
+    display:grid;
+    gap:12px;
+    margin-top:12px;
+  }
+  
+  .part{
+    display:flex;
+    gap:8px;
+    align-items:center;
+    animation: slideIn 0.4s ease-out;
+    animation-fill-mode: both;
+  }
+  
+  .part:nth-child(1) { animation-delay: 0.1s; }
+  .part:nth-child(2) { animation-delay: 0.2s; }
+  .part:nth-child(3) { animation-delay: 0.3s; }
+  .part:nth-child(4) { animation-delay: 0.4s; }
+  .part:nth-child(5) { animation-delay: 0.5s; }
+  .part:nth-child(6) { animation-delay: 0.6s; }
+  
+  .part input{
+    flex:1;
+    padding:10px;
+    border-radius:8px;
+    background:rgba(0,0,0,0.3);
+    border:1px solid rgba(255,255,255,0.1);
+    color:inherit;
+    font-family:monospace;
+    font-size:12px;
+  }
+  
+  .part-label {
+    font-weight:600;
+    color:var(--accent);
+    min-width:60px;
+  }
+  
+  .footer{
+    margin-top:32px;
+    padding-top:20px;
+    border-top:1px solid rgba(255,255,255,0.05);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    color:var(--muted);
+    font-size:13px;
+  }
+  
+  .status-bar {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:12px 20px;
+    background:rgba(110, 231, 183, 0.1);
+    border-radius:10px;
+    border:1px solid rgba(110, 231, 183, 0.2);
+    animation: slideIn 0.3s ease-out;
+  }
+  
+  .status-bar.error {
+    background:rgba(239, 68, 68, 0.1);
+    border-color:rgba(239, 68, 68, 0.3);
+  }
+  
+  .status-bar.success {
+    background:rgba(16, 185, 129, 0.1);
+    border-color:rgba(16, 185, 129, 0.3);
+  }
+  
+  .spinner {
+    width:16px;
+    height:16px;
+    border:2px solid rgba(110, 231, 183, 0.3);
+    border-top-color:var(--accent);
+    border-radius:50%;
+    animation:spin 0.8s linear infinite;
+  }
+  
+  .progress-bar {
+    height:4px;
+    background:rgba(110, 231, 183, 0.2);
+    border-radius:2px;
+    overflow:hidden;
+    margin-top:12px;
+    display:none;
+  }
+  
+  .progress-fill {
+    height:100%;
+    background:linear-gradient(90deg,#22c1c3,#6ee7b7);
+    width:0;
+    transition:width 0.3s ease;
+  }
+  
+  hr {
+    border:none;
+    height:1px;
+    background:linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    margin:20px 0;
+  }
+  
+  .badge {
+    display:inline-block;
+    padding:4px 12px;
+    border-radius:12px;
+    font-size:12px;
+    font-weight:600;
+    background:rgba(110, 231, 183, 0.2);
+    color:var(--accent);
+    margin-left:8px;
+  }
+  
+  @media (max-width:900px){
+    .cols{grid-template-columns:1fr}
+    .app{padding:20px}
+    h1{font-size:24px}
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>🔒 Interactive File Encryptor</h1>
+      <p class="lead">Encrypt & decrypt files with military-grade AES-GCM encryption — all processing happens locally in your browser</p>
+    </div>
+
+    <div class="cols">
+      <div class="panel">
+        <div class="panel-title">
+          <span class="icon">📤</span>
+          Encrypt File
+        </div>
+        
+        <label>Select file to encrypt</label>
+        <div class="file-input-wrapper">
+          <input id="fileInput" type="file" />
+          <label for="fileInput" class="file-input-label" id="fileLabel">
+            <span>📁 Choose a file</span>
+          </label>
+        </div>
+
+        <div class="row">
+          <label style="margin:0">Key Parts</label>
+          <select id="numParts">
+            <option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option>
+          </select>
+          <div style="flex:1"></div>
+          <button class="btn btn-primary" id="encryptBtn">
+            <span>🔐 Encrypt & Download</span>
+          </button>
+        </div>
+
+        <div id="encryptProgress" class="progress-bar">
+          <div class="progress-fill" id="encryptProgressFill"></div>
+        </div>
+
+        <hr />
+        
+        <label>Generated Encryption Key <span class="badge">CONFIDENTIAL</span></label>
+        <textarea id="fullKey" readonly placeholder="Your encryption key will appear here..."></textarea>
+
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+          <button class="btn btn-ghost" id="copyFull">📋 Copy Key</button>
+          <button class="btn btn-ghost" id="downloadFull">💾 Download Key</button>
+          <div style="flex:1"></div>
+          <button class="btn btn-ghost" id="splitBtn">✂️ Split Key</button>
+        </div>
+
+        <div style="margin-top:20px" id="partsSection">
+          <label>Key Parts <span class="muted">(save each part separately for maximum security)</span></label>
+          <div id="partsContainer" class="parts"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span class="icon">📥</span>
+          Decrypt File
+        </div>
+        
+        <label>Select encrypted file</label>
+        <div class="file-input-wrapper">
+          <input id="encFile" type="file" />
+          <label for="encFile" class="file-input-label" id="encFileLabel">
+            <span>📁 Choose encrypted file</span>
+          </label>
+        </div>
+
+        <label>Encryption Key</label>
+        <textarea id="combinedKey" placeholder="Paste your Base64 encryption key here..."></textarea>
+
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="decryptBtn">🔓 Decrypt & Download</button>
+          <button class="btn btn-ghost" id="autoCombine">🔗 Combine Parts</button>
+          <button class="btn btn-ghost" id="clearAll">🗑️ Clear All</button>
+        </div>
+
+        <div id="decryptProgress" class="progress-bar">
+          <div class="progress-fill" id="decryptProgressFill"></div>
+        </div>
+
+        <hr />
+        
+        <div class="muted">
+          <strong>💡 Tips:</strong><br>
+          • Click "Combine Parts" if you have split key parts from the left panel<br>
+          • The encrypted file contains a 12-byte IV + ciphertext<br>
+          • Keep your encryption key safe and never share all parts publicly
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <div>🔒 Local-only processing • AES-GCM 256-bit encryption</div>
+      <div id="statusContainer"></div>
+    </div>
+  </div>
+
+<script>
+function abToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunk = 0xffff;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToAb(base64) {
+  const binary = atob(base64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+function showStatus(txt, type='info', ms=3000) {
+  const container = document.getElementById('statusContainer');
+  const statusBar = document.createElement('div');
+  statusBar.className = 'status-bar ' + type;
+  
+  if(type === 'loading') {
+    statusBar.innerHTML = '<div class="spinner"></div><span>' + txt + '</span>';
+  } else {
+    const icon = type === 'error' ? '❌' : type === 'success' ? '✅' : 'ℹ️';
+    statusBar.innerHTML = '<span>' + icon + ' ' + txt + '</span>';
+  }
+  
+  container.innerHTML = '';
+  container.appendChild(statusBar);
+  
+  if(ms && type !== 'loading') {
+    setTimeout(function() {
+      if(container.contains(statusBar)) {
+        statusBar.style.opacity = '0';
+        statusBar.style.transform = 'translateY(-10px)';
+        setTimeout(function() { 
+          if(container.contains(statusBar)) container.removeChild(statusBar);
+        }, 300);
+      }
+    }, ms);
+  }
+}
+
+function animateProgress(elementId, duration) {
+  duration = duration || 1000;
+  const fill = document.getElementById(elementId);
+  const container = fill.parentElement;
+  container.style.display = 'block';
+  let progress = 0;
+  const interval = setInterval(function() {
+    progress += 5;
+    fill.style.width = progress + '%';
+    if(progress >= 100) {
+      clearInterval(interval);
+      setTimeout(function() {
+        container.style.display = 'none';
+        fill.style.width = '0%';
+      }, 500);
+    }
+  }, duration / 20);
+}
+
+async function generateKey() {
+  return crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, true, ['encrypt','decrypt']);
+}
+
+async function exportKeyBase64(key) {
+  const raw = await crypto.subtle.exportKey('raw', key);
+  return abToBase64(raw);
+}
+
+async function importKeyFromBase64(b64) {
+  const raw = base64ToAb(b64);
+  return crypto.subtle.importKey('raw', raw, {name: 'AES-GCM'}, false, ['decrypt']);
+}
+
+async function encryptArrayBuffer(key, arrayBuffer) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt({name:'AES-GCM', iv: iv}, key, arrayBuffer);
+  const combined = new Uint8Array(iv.byteLength + cipher.byteLength);
+  combined.set(iv, 0);
+  combined.set(new Uint8Array(cipher), iv.byteLength);
+  return combined.buffer;
+}
+
+async function decryptArrayBuffer(key, combinedArrayBuffer) {
+  const combined = new Uint8Array(combinedArrayBuffer);
+  const iv = combined.slice(0, 12);
+  const cipher = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv: iv}, key, cipher);
+  return plain;
+}
+
+function splitStringByParts(str, n) {
+  const len = str.length;
+  const partLen = Math.floor(len / n);
+  const parts = [];
+  for (let i=0; i<n-1; i++){
+    parts.push(str.slice(i*partLen, (i+1)*partLen));
+  }
+  parts.push(str.slice((n-1)*partLen));
+  return parts;
+}
+
+const fileInput = document.getElementById('fileInput');
+const fileLabel = document.getElementById('fileLabel');
+const encryptBtn = document.getElementById('encryptBtn');
+const fullKey = document.getElementById('fullKey');
+const splitBtn = document.getElementById('splitBtn');
+const partsContainer = document.getElementById('partsContainer');
+const numParts = document.getElementById('numParts');
+const copyFull = document.getElementById('copyFull');
+const downloadFull = document.getElementById('downloadFull');
+const encFile = document.getElementById('encFile');
+const encFileLabel = document.getElementById('encFileLabel');
+const combinedKey = document.getElementById('combinedKey');
+const decryptBtn = document.getElementById('decryptBtn');
+const autoCombine = document.getElementById('autoCombine');
+const clearAll = document.getElementById('clearAll');
+
+let lastGenerated = {keyBase64: '', parts: []};
+
+fileInput.addEventListener('change', function(e) {
+  if(e.target.files[0]) {
+    fileLabel.innerHTML = '<span>✅ ' + e.target.files[0].name + '</span>';
+    fileLabel.classList.add('has-file');
+  }
+});
+
+encFile.addEventListener('change', function(e) {
+  if(e.target.files[0]) {
+    encFileLabel.innerHTML = '<span>✅ ' + e.target.files[0].name + '</span>';
+    encFileLabel.classList.add('has-file');
+  }
+});
+
+encryptBtn.addEventListener('click', async function() {
+  const file = fileInput.files[0];
+  if(!file){ 
+    showStatus('Please select a file first', 'error', 2000); 
+    return; 
+  }
+  
+  showStatus('Generating encryption key...', 'loading');
+  animateProgress('encryptProgressFill', 2000);
+  
+  try {
+    const key = await generateKey();
+    const keyB64 = await exportKeyBase64(key);
+    fullKey.value = keyB64;
+    lastGenerated.keyBase64 = keyB64;
+    
+    showStatus('Reading file...', 'loading');
+    const arr = await file.arrayBuffer();
+    
+    showStatus('Encrypting file...', 'loading');
+    const combined = await encryptArrayBuffer(key, arr);
+    
+    const blob = new Blob([combined], {type: 'application/octet-stream'});
+    const fileName = file.name + '.enc';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    
+    showStatus('File encrypted and downloaded successfully!', 'success', 4000);
+    buildPartsUI(splitStringByParts(keyB64, Number(numParts.value)));
+  } catch(e) {
+    console.error(e);
+    showStatus('Encryption failed: '+ (e.message||e), 'error', 4000);
+  }
+});
+
+splitBtn.addEventListener('click', function() {
+  if(!lastGenerated.keyBase64) {
+    showStatus('Generate a key by encrypting a file first', 'error', 3000);
+    return;
+  }
+  const parts = splitStringByParts(lastGenerated.keyBase64, Number(numParts.value));
+  lastGenerated.parts = parts;
+  buildPartsUI(parts);
+  showStatus('Key split into parts successfully', 'success');
+});
+
+function buildPartsUI(parts) {
+  partsContainer.innerHTML = '';
+  
+  parts.forEach(function(p, i) {
+    const row = document.createElement('div');
+    row.className='part';
+    
+    const label = document.createElement('div');
+    label.className = 'part-label';
+    label.textContent = 'Part ' + (i+1) + ':';
+    
+    const inp = document.createElement('input');
+    inp.value = p;
+    inp.readOnly = true;
+    
+    const copyBtn = document.createElement('button');
+    copyBtn.className='btn btn-ghost';
+    copyBtn.textContent = '📋';
+    copyBtn.addEventListener('click', function() { 
+      navigator.clipboard.writeText(p).then(function() {
+        showStatus('Part ' + (i+1) + ' copied to clipboard', 'success', 2000);
+      });
+    });
+    
+    const saveBtn = document.createElement('button');
+    saveBtn.className='btn btn-ghost';
+    saveBtn.textContent = '💾';
+    saveBtn.addEventListener('click', function() {
+      const blob = new Blob([p], {type:'text/plain'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'key_part_' + (i+1) + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showStatus('Part ' + (i+1) + ' downloaded', 'success', 2000);
+    });
+    
+    row.appendChild(label);
+    row.appendChild(inp);
+    row.appendChild(copyBtn);
+    row.appendChild(saveBtn);
+    partsContainer.appendChild(row);
+  });
+}
+
+copyFull.addEventListener('click', function() {
+  if(!fullKey.value) { 
+    showStatus('No key to copy', 'error', 2000); 
+    return; 
+  }
+  navigator.clipboard.writeText(fullKey.value).then(function() {
+    showStatus('Full key copied to clipboard', 'success');
+  });
+});
+
+downloadFull.addEventListener('click', function() {
+  if(!fullKey.value) { 
+    showStatus('No key to download', 'error', 2000); 
+    return; 
+  }
+  const blob = new Blob([fullKey.value], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'encryption_key_full.txt';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  showStatus('Full key downloaded', 'success');
+});
+
+autoCombine.addEventListener('click', function() {
+  const inputs = partsContainer.querySelectorAll('input');
+  if(!inputs.length){ 
+    showStatus('No key parts found to combine', 'error', 2000); 
+    return; 
+  }
+  const combined = Array.from(inputs).map(function(i) { return i.value; }).join('');
+  combinedKey.value = combined;
+  showStatus('Key parts combined successfully', 'success');
+});
+
+decryptBtn.addEventListener('click', async function() {
+  const file = encFile.files[0];
+  if(!file){ 
+    showStatus('Please select an encrypted file', 'error', 2000); 
+    return; 
+  }
+  
+  const keyStr = combinedKey.value.trim();
+  if(!keyStr){ 
+    showStatus('Please provide the encryption key', 'error', 2000); 
+    return; 
+  }
+  
+  try {
+    showStatus('Importing key...', 'loading');
+    animateProgress('decryptProgressFill', 2000);
+    const key = await importKeyFromBase64(keyStr);
+    
+    showStatus('Reading encrypted file...', 'loading');
+    const arr = await file.arrayBuffer();
+    
+    showStatus('Decrypting file...', 'loading');
+    const plain = await decryptArrayBuffer(key, arr);
+    
+    let originalName = file.name;
+    if(originalName.endsWith('.enc')) originalName = originalName.slice(0, -4);
+    
+    const a = document.createElement('a');
+    const blob = new Blob([plain]);
+    a.href = URL.createObjectURL(blob);
+    a.download = originalName + '.decrypted';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    
+    showStatus('File decrypted and downloaded successfully!', 'success', 4000);
+  } catch(e) {
+    console.error(e);
+    showStatus('Decryption failed: '+(e.message||e), 'error', 6000);
+  }
+});
+
+clearAll.addEventListener('click', function() {
+  fileInput.value = '';
+  encFile.value = '';
+  fullKey.value = '';
+  combinedKey.value = '';
+  partsContainer.innerHTML = '';
+  fileLabel.innerHTML = '<span>📁 Choose a file</span>';
+  fileLabel.classList.remove('has-file');
+  encFileLabel.innerHTML = '<span>📁 Choose encrypted file</span>';
+  encFileLabel.classList.remove('has-file');
+  lastGenerated = {keyBase64:'', parts:[]};
+  showStatus('All data cleared', 'success', 2000);
+});
+</script>
+</body>
+</html>
